@@ -107,7 +107,7 @@ export const METRICS: Metric[] = [
     value: (r) => r.deepMinutes,
     format: formatDuration,
     unit: "",
-    description: "Time in deep sleep, as tracked by Google Health. Nights without stage tracking don't count.",
+    description: "Time in deep sleep, as measured by your tracker. Nights without stage tracking don't count.",
   },
   {
     key: "remMinutes",
@@ -118,7 +118,7 @@ export const METRICS: Metric[] = [
     value: (r) => r.remMinutes,
     format: formatDuration,
     unit: "",
-    description: "Time in REM sleep, as tracked by Google Health. Nights without stage tracking don't count.",
+    description: "Time in REM sleep, as measured by your tracker. Nights without stage tracking don't count.",
   },
   {
     key: "lightMinutes",
@@ -129,7 +129,7 @@ export const METRICS: Metric[] = [
     value: (r) => r.lightMinutes,
     format: formatDuration,
     unit: "",
-    description: "Time in light sleep, as tracked by Google Health. Nights without stage tracking don't count.",
+    description: "Time in light sleep, as measured by your tracker. Nights without stage tracking don't count.",
   },
   {
     key: "efficiency",

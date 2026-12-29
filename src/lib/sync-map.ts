@@ -161,6 +161,8 @@ export type SyncInput = {
   azm: DailyRollup[];
   sleep: SleepSession[];
   workouts: WorkoutRow[];
+  /** Days the tracker was worn, for providers that don't report steps. */
+  worn?: Set<string>;
 };
 
 /** One row per date in [from, to]. */
@@ -195,8 +197,9 @@ export function mapDays(from: string, to: string, input: SyncInput) {
       ? Number(z.sumInFatBurnHeartZone ?? 0) + Number(z.sumInCardioHeartZone ?? 0) + Number(z.sumInPeakHeartZone ?? 0)
       : null;
     const w = workoutsBy.get(date);
-    r.workouts = w?.count ?? (r.steps != null ? 0 : null);
-    r.workout_minutes = w?.minutes ?? (r.steps != null ? 0 : null);
+    const worn = r.steps != null || !!input.worn?.has(date);
+    r.workouts = w?.count ?? (worn ? 0 : null);
+    r.workout_minutes = w?.minutes ?? (worn ? 0 : null);
     r.nap_minutes = napsBy.get(date) ?? null;
 
     const s = sleepBy.get(date);

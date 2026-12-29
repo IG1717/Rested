@@ -8,6 +8,8 @@ import { decrypt } from "@/lib/crypto";
 import { areFriends, newInviteCode } from "@/lib/friends";
 import { validReactionTarget, type ReactionKind } from "@/lib/reactions";
 import { notify, type NotifyType } from "@/lib/push";
+import { getAccessToken } from "@/lib/google";
+import { revokeWearable } from "@/lib/wearables";
 import { formatDuration, metricByKey, type MetricKey } from "@/lib/metrics";
 import { destroySession, requireUser } from "@/lib/session";
 
@@ -138,8 +140,12 @@ export async function finishOnboarding() {
 
 export async function deleteAccount() {
   const user = await requireUser();
-  const [u] = await sql`SELECT refresh_token_enc FROM users WHERE id = ${user.id}`;
-  if (u?.refresh_token_enc) {
+  const [u] = await sql`SELECT provider, refresh_token_enc FROM users WHERE id = ${user.id}`;
+  if (u?.refresh_token_enc && u.provider !== "google") {
+    await getAccessToken(user.id)
+      .then((token) => revokeWearable(u.provider, token))
+      .catch(() => {});
+  } else if (u?.refresh_token_enc) {
     // Revoke our Google access too, so nothing keeps syncing.
     await fetch("https://oauth2.googleapis.com/revoke", {
       method: "POST",

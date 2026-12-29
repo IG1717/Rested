@@ -8,7 +8,7 @@ const SyncContext = createContext<SyncState>({ syncing: false, error: null, sync
 
 export const useSync = () => use(SyncContext);
 
-/** Pulls fresh Google Health data when the app opens or returns to the foreground. */
+/** Pulls fresh tracker data when the app opens or returns to the foreground. */
 export function SyncProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [syncing, setSyncing] = useState(false);
@@ -61,7 +61,7 @@ export function SyncStatus({ lastSyncedAt }: { lastSyncedAt: string | null }) {
   if (syncing) {
     return (
       <p className="sync-status" role="status">
-        <span className="spinner" /> Updating from Google Health…
+        <span className="spinner" /> Updating your stats…
       </p>
     );
   }

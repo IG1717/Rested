@@ -9,6 +9,7 @@ import { SyncStatus } from "@/components/sync-provider";
 import { NotificationsCard } from "@/components/notifications-card";
 import { PageTransition } from "@/components/page-transition";
 import { ChevronRight } from "@/components/icons";
+import { PROVIDER_APPS, PROVIDER_NAMES } from "@/lib/providers";
 
 export default async function MePage() {
   const user = await requireUser("/me");
@@ -68,30 +69,34 @@ export default async function MePage() {
       />
 
       <section className="section content">
-        <h2 className="section-header">Google Health</h2>
+        <h2 className="section-header">{PROVIDER_NAMES[user.provider]}</h2>
         <div className="list">
           <div className="row">
             <div className="row-main">Status</div>
             <span className="row-detail">{user.syncError ? "Problem" : "Connected"}</span>
           </div>
           <SyncNowButton />
-          <a className="row tinted" href="/api/auth/login?next=/me">
-            Reconnect Google Account
+          <a
+            className="row tinted"
+            href={user.provider === "google" ? "/api/auth/login?health=1&next=/me" : `/api/connect/${user.provider}?next=/me`}
+          >
+            {user.provider === "google" ? "Reconnect Google Account" : `Reconnect ${PROVIDER_NAMES[user.provider]}`}
           </a>
         </div>
         <SyncStatus lastSyncedAt={user.lastSyncedAt} />
         <p className="section-footer">
-          Rested updates within minutes when Google Health gets new data from your tracker, and whenever you open the
-          app or pull down on the leaderboard. If something looks stale, open the Google Health app to sync your
-          Fitbit first.
+          Rested updates within minutes when {PROVIDER_NAMES[user.provider]} gets new data from your tracker, and
+          whenever you open the app or pull down on the leaderboard. If something looks stale, open the{" "}
+          {PROVIDER_APPS[user.provider]} app to sync your {user.provider === "google" ? "Fitbit" : "tracker"} first.
         </p>
       </section>
 
       <section className="section content">
         <h2 className="section-header">How Stats Work</h2>
         <div className="notice">
-          <strong>Sleep</strong> uses time asleep, deep, REM and light minutes, exactly as Google Health reports
-          them. <strong>Efficiency</strong> is the share of time in bed you were asleep. <strong>Bedtime</strong>{" "}
+          <strong>Sleep</strong> uses time asleep, deep, REM and light minutes, exactly as your tracker reports
+          them. WHOOP and Oura users see their tracker&apos;s own figures, and not every tracker reports every activity
+          stat. <strong>Efficiency</strong> is the share of time in bed you were asleep. <strong>Bedtime</strong>{" "}
           ranks who goes to bed earliest, and <strong>Consistency</strong> how little your bedtime varies.
         </div>
         <p className="section-footer">
@@ -115,7 +120,7 @@ export default async function MePage() {
         </form>
         <p className="section-footer">
           Removes your stats from your friends&apos; leaderboards, deletes your account, and revokes Rested&apos;s
-          access to your Google Health data. <a href="/privacy" style={{ color: "var(--tint)" }}>Privacy Policy</a>
+          access to your {PROVIDER_NAMES[user.provider]} data. <a href="/privacy" style={{ color: "var(--tint)" }}>Privacy Policy</a>
         </p>
       </section>
     </PageTransition>

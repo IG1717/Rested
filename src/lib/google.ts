@@ -1,27 +1,31 @@
 import "server-only";
-import { sql } from "./db";
+import { transaction } from "./db";
 import { decrypt, encrypt } from "./crypto";
+import { PROVIDER_NAMES, type Provider } from "./providers";
+import { wearableTokenRequest } from "./wearables";
 
 export const HEALTH_SCOPES = [
   "https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly",
   "https://www.googleapis.com/auth/googlehealth.sleep.readonly",
 ];
-const SCOPES = ["openid", "email", "profile", ...HEALTH_SCOPES];
+const IDENTITY_SCOPES = ["openid", "email", "profile"];
+const SCOPES = [...IDENTITY_SCOPES, ...HEALTH_SCOPES];
 
 export function redirectUri() {
   return `${process.env.APP_URL}/api/auth/callback`;
 }
 
-export function authorizeUrl(state: string) {
+/** With `health` off, this only identifies the person and leaves their tracker alone. */
+export function authorizeUrl(state: string, health: boolean) {
   const params = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID!,
     redirect_uri: redirectUri(),
     response_type: "code",
-    scope: SCOPES.join(" "),
-    access_type: "offline",
-    // Always re-prompt so Google returns a refresh token, even for returning users.
-    prompt: "consent",
-    include_granted_scopes: "true",
+    scope: (health ? SCOPES : IDENTITY_SCOPES).join(" "),
+    ...(health
+      ? // Always re-prompt so Google returns a refresh token, even for returning users.
+        { access_type: "offline", prompt: "consent", include_granted_scopes: "true" }
+      : { prompt: "select_account" }),
     state,
   });
   return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
@@ -68,7 +72,7 @@ export async function fetchProfile(accessToken: string): Promise<GoogleProfile> 
   return res.json();
 }
 
-export function storeTokens(tokens: TokenResponse) {
+export function storeTokens(tokens: Pick<TokenResponse, "access_token" | "expires_in" | "refresh_token">) {
   return {
     accessEnc: encrypt(tokens.access_token),
     refreshEnc: tokens.refresh_token ? encrypt(tokens.refresh_token) : null,
@@ -78,36 +82,41 @@ export function storeTokens(tokens: TokenResponse) {
 
 export class NotConnectedError extends Error {}
 
-/** Returns a valid access token for the user, refreshing it if needed. */
+/**
+ * Returns a valid access token for the user's tracker, refreshing it if needed. The row is
+ * locked meanwhile because WHOOP and Oura refresh tokens are single-use: two syncs refreshing
+ * at once would disconnect the user.
+ */
 export async function getAccessToken(userId: string): Promise<string> {
-  const rows = await sql`
-    SELECT access_token_enc, access_token_expires_at, refresh_token_enc
-    FROM users WHERE id = ${userId}`;
-  const u = rows[0];
-  if (!u?.refresh_token_enc) throw new NotConnectedError("Google Health not connected");
-  if (u.access_token_enc && new Date(u.access_token_expires_at) > new Date()) {
-    return decrypt(u.access_token_enc);
-  }
-  try {
-    const tokens = await tokenRequest({
-      grant_type: "refresh_token",
-      refresh_token: decrypt(u.refresh_token_enc),
-    });
-    const t = storeTokens(tokens);
-    await sql`
-      UPDATE users SET access_token_enc = ${t.accessEnc}, access_token_expires_at = ${t.expiresAt},
-        refresh_token_enc = COALESCE(${t.refreshEnc}, refresh_token_enc)
-      WHERE id = ${userId}`;
-    return tokens.access_token;
-  } catch (e) {
-    if ((e as { code?: string }).code === "invalid_grant") {
-      // Access was revoked or expired; the user has to reconnect.
-      await sql`
-        UPDATE users SET refresh_token_enc = NULL, access_token_enc = NULL,
-          sync_error = 'Google access expired. Reconnect to keep syncing.'
-        WHERE id = ${userId}`;
-      throw new NotConnectedError("Google access revoked");
+  const result = await transaction(async (tx) => {
+    const [u] = await tx`
+      SELECT provider, access_token_enc, access_token_expires_at, refresh_token_enc
+      FROM users WHERE id = ${userId} FOR UPDATE`;
+    if (!u?.refresh_token_enc) return { error: "Tracker not connected" };
+    if (u.access_token_enc && new Date(u.access_token_expires_at) > new Date()) {
+      return { token: decrypt(u.access_token_enc) };
     }
-    throw e;
-  }
+    const provider = u.provider as Provider;
+    const grant = { grant_type: "refresh_token", refresh_token: decrypt(u.refresh_token_enc) };
+    try {
+      const tokens = await (provider === "google" ? tokenRequest(grant) : wearableTokenRequest(provider, grant));
+      const t = storeTokens(tokens);
+      await tx`
+        UPDATE users SET access_token_enc = ${t.accessEnc}, access_token_expires_at = ${t.expiresAt},
+          refresh_token_enc = COALESCE(${t.refreshEnc}, refresh_token_enc)
+        WHERE id = ${userId}`;
+      return { token: tokens.access_token };
+    } catch (e) {
+      if ((e as { code?: string }).code !== "invalid_grant") throw e;
+      // Access was revoked or expired; the user has to reconnect.
+      const message = `${PROVIDER_NAMES[provider]} access expired. Reconnect to keep syncing.`;
+      await tx`
+        UPDATE users SET refresh_token_enc = NULL, access_token_enc = NULL, sync_error = ${message}
+        WHERE id = ${userId}`;
+      return { error: "Tracker access revoked" };
+    }
+  });
+  // Thrown outside the transaction so clearing the dead tokens isn't rolled back.
+  if (!result.token) throw new NotConnectedError(result.error);
+  return result.token;
 }

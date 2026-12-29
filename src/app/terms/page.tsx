@@ -32,7 +32,7 @@ export default function TermsPage() {
 
       <h2>No warranty</h2>
       <p>
-        Rested is provided as is, with no guarantees of accuracy or availability. Stats depend on Google Health
+        Rested is provided as is, with no guarantees of accuracy or availability. Stats depend on Google Health, WHOOP or Oura
         and your tracker, and may be delayed or missing. The service may change or shut down at any time.
       </p>
 

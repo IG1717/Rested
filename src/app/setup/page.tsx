@@ -6,8 +6,9 @@ import { finishOnboarding } from "@/app/actions";
 import { PwaProvider } from "@/components/pwa";
 import { ToastProvider } from "@/components/toast";
 import { SetupFlow } from "@/components/setup-flow";
+import { PROVIDER_NAMES } from "@/lib/providers";
 
-// First run, after Google sign-in: import status, invite friends, then install + notifications.
+// First run, after connecting a tracker: import status, invite friends, then install + notifications.
 export default async function SetupPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/?next=/setup");
@@ -21,6 +22,7 @@ export default async function SetupPage() {
       <ToastProvider>
         <SetupFlow
           firstName={user.nickname || user.name.split(" ")[0]}
+          source={PROVIDER_NAMES[user.provider]}
           imported={!!user.lastSyncedAt}
           inviteUrl={inviteUrl}
           qr={qr}

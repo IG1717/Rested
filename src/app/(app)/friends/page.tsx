@@ -12,7 +12,7 @@ import { PageTransition } from "@/components/page-transition";
 import { QrIcon } from "@/components/icons";
 
 function syncedLabel(p: { connected: boolean; lastSyncedAt: string | null }) {
-  if (!p.connected) return "Needs to reconnect Google Health";
+  if (!p.connected) return "Needs to reconnect their tracker";
   if (!p.lastSyncedAt) return "Waiting for first sync";
   const mins = Math.round((Date.now() - Date.parse(p.lastSyncedAt)) / 60000);
   if (mins < 60) return "Synced recently";

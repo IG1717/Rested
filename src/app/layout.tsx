@@ -5,7 +5,7 @@ import { startupImages } from "@/lib/splash";
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.APP_URL ?? "http://localhost:3000"),
   title: "Rested",
-  description: "Compete with friends on sleep and activity from Google Health.",
+  description: "Compete with friends on sleep and activity from Fitbit, WHOOP and Oura.",
   applicationName: "Rested",
   appleWebApp: {
     capable: true,

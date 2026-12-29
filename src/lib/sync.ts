@@ -3,7 +3,10 @@ import { sql } from "./db";
 import { getAccessToken, NotConnectedError } from "./google";
 import { dailyRollUp, HealthApiError, listExercise, listSleep } from "./health";
 import { addDays, daysBetween, todayIn } from "./dates";
-import { mapDays, mapWorkouts, type Row } from "./sync-map";
+import { mapDays, mapWorkouts, type Row, type SyncInput } from "./sync-map";
+import { fetchWearable } from "./wearable-fetch";
+import { workoutsWithin } from "./wearable-map";
+import { PROVIDER_NAMES, type Provider } from "./providers";
 import { overtaken } from "./awards";
 import { formatDuration } from "./metrics";
 import { notify } from "./push";
@@ -14,7 +17,7 @@ const MAX_RANGE_DAYS = 89; // dailyRollUp accepts at most 90 days
 export type SyncResult = { ok: true; from: string; to: string } | { ok: false; error: string };
 
 /**
- * Pulls [from, to] from Google Health and upserts one daily_metrics row per date, plus the
+ * Pulls [from, to] from the user's tracker and upserts one daily_metrics row per date, plus the
  * workouts in that span. With no range, syncs from a couple of days before the last sync
  * (or a ~3-month backfill on the first sync).
  */
@@ -23,7 +26,7 @@ export async function syncUser(
   range?: { from: string; to: string },
 ): Promise<SyncResult> {
   const [u] = await sql`
-    SELECT timezone, last_synced_at, COALESCE(NULLIF(trim(nickname), ''), split_part(name, ' ', 1)) AS short
+    SELECT provider, timezone, last_synced_at, COALESCE(NULLIF(trim(nickname), ''), split_part(name, ' ', 1)) AS short
     FROM users WHERE id = ${userId}`;
   if (!u) return { ok: false, error: "No such user" };
   const today = todayIn(u.timezone);
@@ -45,18 +48,11 @@ export async function syncUser(
 
   try {
     const token = await getAccessToken(userId);
-    const [steps, distance, floors, energy, azm, sleep, exercise] = await Promise.all([
-      dailyRollUp(token, "steps", from, to),
-      dailyRollUp(token, "distance", from, to),
-      dailyRollUp(token, "floors", from, to),
-      dailyRollUp(token, "active-energy-burned", from, to),
-      dailyRollUp(token, "active-zone-minutes", from, to),
-      listSleep(token, from, to),
-      listExercise(token, from, to),
-    ]);
-
-    const workouts = mapWorkouts(exercise);
-    const { dates, rows } = mapDays(from, to, { steps, distance, floors, energy, azm, sleep, workouts });
+    const provider = u.provider as Provider;
+    const input =
+      provider === "google" ? await fetchGoogle(token, from, to) : await fetchWearable(provider, token, from, to);
+    const workouts = workoutsWithin(input.workouts, from, to);
+    const { dates, rows } = mapDays(from, to, { ...input, workouts });
 
     // Today's standing before this sync, for "you got passed" notifications.
     const coversToday = dates.includes(today);
@@ -84,18 +80,32 @@ export async function syncUser(
     }
     return { ok: true, from, to };
   } catch (e) {
+    const name = PROVIDER_NAMES[u.provider as Provider];
     const error =
       e instanceof NotConnectedError
-        ? "Google Health isn't connected."
+        ? `${name} isn't connected.`
         : e instanceof HealthApiError && e.status === 400 && e.body.includes("ACCOUNT_NOT_LINKED")
           ? "This Google account isn't linked to Google Health yet."
-          : "Couldn't reach Google Health. We'll try again soon.";
+          : `Couldn't reach ${name}. We'll try again soon.`;
     console.error(`sync failed for ${userId}`, e);
     if (!(e instanceof NotConnectedError)) {
       await sql`UPDATE users SET sync_error = ${error} WHERE id = ${userId}`;
     }
     return { ok: false, error };
   }
+}
+
+async function fetchGoogle(token: string, from: string, to: string): Promise<SyncInput> {
+  const [steps, distance, floors, energy, azm, sleep, exercise] = await Promise.all([
+    dailyRollUp(token, "steps", from, to),
+    dailyRollUp(token, "distance", from, to),
+    dailyRollUp(token, "floors", from, to),
+    dailyRollUp(token, "active-energy-burned", from, to),
+    dailyRollUp(token, "active-zone-minutes", from, to),
+    listSleep(token, from, to),
+    listExercise(token, from, to),
+  ]);
+  return { steps, distance, floors, energy, azm, sleep, workouts: mapWorkouts(exercise) };
 }
 
 export async function upsertDays(userId: string, dates: string[], rows: Row[]) {
@@ -149,7 +159,7 @@ async function replaceWorkouts(userId: string, from: string, to: string, workout
         display_name = EXCLUDED.display_name, duration_min = EXCLUDED.duration_min, kcal = EXCLUDED.kcal,
         distance_m = EXCLUDED.distance_m, steps = EXCLUDED.steps, avg_hr = EXCLUDED.avg_hr, azm = EXCLUDED.azm`;
   }
-  // Sessions deleted in Google Health disappear here too.
+  // Sessions deleted on the tracker disappear here too.
   await sql`
     DELETE FROM workouts
     WHERE user_id = ${userId} AND local_date BETWEEN ${from}::date AND ${to}::date

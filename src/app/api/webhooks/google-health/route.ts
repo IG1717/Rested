@@ -59,7 +59,7 @@ export async function POST(request: Request) {
       const [u] = await sql`
         SELECT id, last_activity_sync_at IS NULL
           OR last_activity_sync_at < now() - ${ACTIVITY_DEBOUNCE}::interval AS due
-        FROM users WHERE health_user_id = ${healthUserId}`;
+        FROM users WHERE provider = 'google' AND health_user_id = ${healthUserId}`;
       if (u && (immediate || u.due)) await syncUser(u.id, { from, to });
     }
   });

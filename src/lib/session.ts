@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SignJWT, jwtVerify } from "jose";
 import { sql } from "./db";
+import type { Provider } from "./providers";
 
 const COOKIE = "rested_session";
 const MAX_AGE = 60 * 60 * 24 * 365;
@@ -50,6 +51,7 @@ export type CurrentUser = {
   nickname: string | null;
   onboarded: boolean;
   connected: boolean;
+  provider: Provider;
   lastSyncedAt: string | null;
   syncError: string | null;
 };
@@ -59,7 +61,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   if (!uid) return null;
   const rows = await sql`
     SELECT id, name, email, avatar_url, nickname, onboarded_at IS NOT NULL AS onboarded,
-           refresh_token_enc IS NOT NULL AS connected, last_synced_at, sync_error
+           refresh_token_enc IS NOT NULL AS connected, provider, last_synced_at, sync_error
     FROM users WHERE id = ${uid}`;
   const u = rows[0];
   if (!u) return null;
@@ -71,6 +73,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     nickname: u.nickname,
     onboarded: u.onboarded,
     connected: u.connected,
+    provider: u.provider,
     lastSyncedAt: u.last_synced_at ? new Date(u.last_synced_at).toISOString() : null,
     syncError: u.sync_error,
   };

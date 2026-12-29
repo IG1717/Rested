@@ -9,6 +9,7 @@ import { ShareIcon } from "./icons";
 
 export function SetupFlow({
   firstName,
+  source,
   imported,
   inviteUrl,
   qr,
@@ -16,6 +17,7 @@ export function SetupFlow({
   finish,
 }: {
   firstName: string;
+  source: string;
   imported: boolean;
   inviteUrl: string;
   qr: string;
@@ -49,8 +51,8 @@ export function SetupFlow({
             <strong>{imported ? "Your data is in" : "Importing your last 3 months…"}</strong>
             <span>
               {imported
-                ? "Sleep, steps and workouts from Google Health are on your leaderboard."
-                : "Pulling sleep, steps and workouts from Google Health."}
+                ? `Your sleep and activity from ${source} are on your leaderboard.`
+                : `Pulling your sleep and activity from ${source}.`}
             </span>
           </div>
         </li>

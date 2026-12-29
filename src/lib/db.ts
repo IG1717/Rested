@@ -13,13 +13,19 @@ const connect = () =>
     connect_timeout: 10,
   });
 
-// Connect lazily so builds and imports don't need DATABASE_URL.
-export const sql = ((strings: TemplateStringsArray, ...values: unknown[]) =>
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (client ??= connect())(strings, ...(values as any[]))) as unknown as <
+type Query = <
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   T extends Record<string, any> = Record<string, any>,
 >(
   strings: TemplateStringsArray,
   ...values: unknown[]
 ) => Promise<T[]>;
+
+// Connect lazily so builds and imports don't need DATABASE_URL.
+export const sql = ((strings: TemplateStringsArray, ...values: unknown[]) =>
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (client ??= connect())(strings, ...(values as any[]))) as unknown as Query;
+
+/** Runs `fn` in one transaction, for row locks. */
+export const transaction = <T>(fn: (tx: Query) => Promise<T>) =>
+  (client ??= connect()).begin((tx) => fn(tx as unknown as Query)) as Promise<T>;

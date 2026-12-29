@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export const metadata: Metadata = { title: "Privacy Policy · Rested" };
 
-const UPDATED = "October 16, 2026";
+const UPDATED = "December 28, 2026";
 
 export default function PrivacyPage() {
   const contact = process.env.CONTACT_EMAIL;
@@ -16,7 +16,7 @@ export default function PrivacyPage() {
       <p className="doc-meta">Last updated {UPDATED}</p>
 
       <p>
-        Rested is a small, invite-only app for friends to compare sleep and activity stats from Google Health. This
+        Rested is a small, invite-only app for friends to compare sleep and activity stats from Google Health, WHOOP or Oura. This
         policy explains what Rested reads, what it stores, and who can see it.
       </p>
 
@@ -36,6 +36,12 @@ export default function PrivacyPage() {
         </li>
       </ul>
       <p>Rested never writes to your Google Health data and does not request any other health data.</p>
+      <p>
+        If you track with WHOOP or Oura, you still sign in with Google for your basic profile, but Rested asks for no
+        Google Health data. Instead it asks WHOOP or Oura for read-only access to your sleep, daily activity and
+        workouts, plus your account ID. It does not read recovery or readiness scores, and discards anything else in
+        their responses.
+      </p>
 
       <h2>What we store</h2>
       <p>
@@ -43,8 +49,8 @@ export default function PrivacyPage() {
         as time asleep, bedtime, wake time, minutes in deep, REM and light sleep, and a coarse timeline of your sleep
         stages. It keeps a list of your workouts (type, duration, distance, calories and average heart rate). It also
         stores your friend list, the emoji reactions you send and receive, your notification settings, the push
-        subscription for each device where you turn notifications on, and an encrypted Google access token so it can
-        keep your stats up to date. Raw minute-by-minute data is not kept. Data is held in a Supabase Postgres database
+        subscription for each device where you turn notifications on, and encrypted access tokens for your tracker so it
+        can keep your stats up to date. Raw minute-by-minute data is not kept. Data is held in a Supabase Postgres database
         and served by Vercel, both in the United States.
       </p>
 
@@ -71,9 +77,10 @@ export default function PrivacyPage() {
       <h2>Deleting your data</h2>
       <p>
         Go to <strong>You → Delete My Account</strong> at any time. This immediately deletes your account and
-        every stat Rested stored about you, and revokes Rested&apos;s access to your Google account. You can also
+        every stat Rested stored about you, and revokes Rested&apos;s access to your tracker. You can also
         revoke access yourself at{" "}
-        <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>.
+        <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>, or in your WHOOP or
+        Oura account settings.
       </p>
 
       <h2>Contact</h2>

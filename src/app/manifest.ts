@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Rested",
     short_name: "Rested",
-    description: "Compete with friends on sleep and activity from Google Health.",
+    description: "Compete with friends on sleep and activity from Fitbit, WHOOP and Oura.",
     start_url: "/",
     display: "standalone",
     background_color: "#f2f2f7",

@@ -5,6 +5,7 @@ import { getCircle, getMetrics } from "@/lib/friends";
 import { awardSummary, weeklyAwards } from "@/lib/awards";
 import { addDays, startOfWeek, todayIn } from "@/lib/dates";
 import { notify } from "@/lib/push";
+import { ensureOuraSubscriptions } from "@/lib/oura-webhooks";
 
 // Daily safety net in case webhooks were missed (Vercel Cron, see vercel.json). On each user's
 // local Monday it also sends the "who won last week" recap.
@@ -13,6 +14,11 @@ export const maxDuration = 300;
 export async function GET(request: Request) {
   if (request.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
     return new Response(null, { status: 401 });
+  }
+  try {
+    await ensureOuraSubscriptions();
+  } catch (e) {
+    console.error("Oura subscriptions failed", e);
   }
   const users = await sql`SELECT id, timezone FROM users WHERE refresh_token_enc IS NOT NULL`;
   let ok = 0;

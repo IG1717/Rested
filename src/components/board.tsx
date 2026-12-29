@@ -469,7 +469,7 @@ function Headline({
     text =
       metric.agg === "spread"
         ? "Consistency needs at least 3 tracked nights in the period."
-        : "No data from you for this period yet. Wear your tracker and sync the Google Health app.";
+        : "No data from you for this period yet. Wear your tracker and sync its app.";
   } else if (ranked.length < 2) {
     text = "You're the only one with data so far.";
   } else if (me.rank === 1) {
